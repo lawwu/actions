@@ -1,0 +1,15 @@
+name: Validate Frontmatter
+on:
+  pull_request:
+    paths:
+      - '**/agents/*.md'
+      - '**/skills/*/SKILL.md'
+      - '**/commands/*.md'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: lawwu/actions/validate-frontmatter@REVIEWED_SHA

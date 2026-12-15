@@ -1,0 +1,24 @@
+name: Validate plugin frontmatter
+description: Check changed skill, agent and command Markdown files without executing code from the pull request.
+inputs:
+  strict-skills:
+    description: Enforce skill name, directory and length constraints
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Install the validator's locked parser
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --ignore-scripts --no-audit --no-fund
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Validate frontmatter
+      shell: bash
+      env:
+        STRICT_SKILLS: ${{ inputs.strict-skills }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+      run: node "$GITHUB_ACTION_PATH/validate.mjs"

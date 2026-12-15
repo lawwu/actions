@@ -1,0 +1,16 @@
+name: latest
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: latest-tag
+  cancel-in-progress: false
+jobs:
+  latest:
+    permissions:
+      contents: write
+    uses: lawwu/actions/.github/workflows/latest-tag.yml@REVIEWED_SHA

@@ -1,0 +1,35 @@
+name: docker
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - scripts/docker-smoke.sh
+      - package.json
+      - package-lock.json
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to republish (vX.Y.Z)
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: docker-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    permissions:
+      contents: read
+      packages: write
+    uses: lawwu/actions/.github/workflows/docker-publish.yml@REVIEWED_SHA
+    with:
+      tag: ${{ inputs.tag || '' }}
+      manifest: package.json
+      title: Example server
+      description: Example web server image
+      license: MIT
