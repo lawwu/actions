@@ -5,8 +5,9 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
-        - 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
+        - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951'
         - 'zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1'
     '.github/workflows/dependabot-merge.yml': []
@@ -46,11 +47,6 @@ dependencies:
         commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
-    'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0':
-        ref: 'v7.1.0'
-        commit: 'sha1-6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
-        owner_id: 44036562
-        repo_id: 192625525
     'actions/setup-python@v7.1.0':
         ref: 'v7.1.0'
         commit: 'sha1-6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'

@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/lawwu/actions/actions/workflows/ci.yml/badge.svg)](https://github.com/lawwu/actions/actions/workflows/ci.yml)
 
-Nine composite actions and five reusable workflows for CI, dependency updates, releases and publishing. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
+Seven composite actions and five reusable workflows for CI, dependency updates, releases and publishing. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
 
 ## Catalog
 
 | Use case | Composite actions | Reusable workflows |
 | --- | --- | --- |
 | CI checks | [Verify actions.lock](verify-actions-lock/action.yml), [zizmor](zizmor/action.yml), [plugin frontmatter](validate-frontmatter/action.yml), [nbdev notebooks](test-nbdev/action.yml) | |
-| Project setup | [Python](checkout-python/action.yml), [uv](checkout-uv/action.yml), [npm ci](npm-ci/action.yml) | |
+| Project setup | [npm ci](npm-ci/action.yml) | |
 | Dependency updates | | [Patch and security](.github/workflows/dependabot-merge.yml) or [security only](.github/workflows/dependabot-security-merge.yml) |
 | Releases | [Publish to PyPI](publish-pypi/action.yml) | [Docker](.github/workflows/docker-publish.yml), [latest Git tag](.github/workflows/latest-tag.yml) |
 | Sites and screenshots | [Deploy to Pages](deploy-pages/action.yml) | [Capture shot.png](.github/workflows/screenshots.yml) |
@@ -112,16 +112,22 @@ The [examples](examples) pin each component separately. Keep triggers, job permi
 
 Choose this **instead of** the standard merge workflow when ordinary patch updates require review. Only an open Dependabot alert linked to a verified update can qualify. This variant requires repository auto-merge and will stop if it is disabled. It recognizes its own GitHub Actions check by app identity and run URL, so the caller can omit `actions: read`.
 
-### Prepare a Python project
+### Set up Python or uv
 
-The [checkout-python action](checkout-python/action.yml) checks out the caller without persisting credentials and puts Python on `PATH`. Use it before running pip or standard library commands. Set `python-version` to the interpreter the project needs. The optional `fetch-depth` and `filter` inputs support jobs that compare commits. The default checkout fetches one commit.
+Use [actions/checkout](https://github.com/actions/checkout) with `persist-credentials: false`. Put history options such as `fetch-depth` and `filter` on checkout. Follow it with [actions/setup-python](https://github.com/actions/setup-python) for pip or [astral-sh/setup-uv](https://github.com/astral-sh/setup-uv) for uv. Keep version, project directory and cache settings on the setup step.
+
+For example, a uv job with an Actions lockfile can run these steps.
 
 ```yaml
 steps:
-  - uses: lawwu/actions/checkout-python@d74bd216420126ad73baf63c0fa2feda463bb6fe # checkout-python/v1.0.0
+  - uses: actions/checkout@v7.0.1
     with:
-      python-version: '3.13'
-  - run: python -m unittest discover
+      persist-credentials: false
+  - uses: astral-sh/setup-uv@v10.4.2
+    with:
+      enable-cache: 'false'
+  - run: uv sync --locked
+  - run: uv run --locked pytest
 ```
 
 ### Test early nbdev 2 notebooks
@@ -133,19 +139,6 @@ The default `nbdev-version` is `2.1.3`. Set it to `2.0.3` for notebooks that use
 ```yaml
 steps:
   - uses: lawwu/actions/test-nbdev@2748aac4a1a06b5aea10eb123267e0427be8c247 # test-nbdev/v1.0.0
-```
-
-### Prepare a uv project
-
-The [checkout-uv action](checkout-uv/action.yml) checks out the caller without persisted credentials, then installs uv. Use it as the first step. The optional `version`, `python-version`, `working-directory` and `enable-cache` inputs follow setup-uv. The defaults use the project configuration and automatic caching. Disable caching for a publishing job. Keep the exact sync, lint and test commands in the caller.
-
-```yaml
-steps:
-  - uses: lawwu/actions/checkout-uv@7bd95330eaf9a561145352ab697ce42be9d7d9c2 # checkout-uv/v1.0.0
-    with:
-      enable-cache: 'false'
-  - run: uv sync --locked
-  - run: uv run --locked pytest
 ```
 
 ### Install npm dependencies
@@ -237,6 +230,6 @@ gh actions-lock --verify
 uvx zizmor .
 ```
 
-Tests use Python 3.11+, Node.js 22+ and Git. The merge policy tests simulate GitHub calls and the clock. The tag tests push to a disposable local Git repository. CI also verifies Python selection, full checkout history and notebook compatibility. Pull request CI builds a minimal image on both architectures and captures a local sample page. Publication steps stay off during these checks.
+Tests use Python 3.11+, Node.js 22+ and Git. The merge policy tests simulate GitHub calls and the clock. The tag tests push to a disposable local Git repository. CI runs the notebook tests on both supported nbdev versions. Pull request CI builds a minimal image on both architectures and captures a local sample page. Publication steps stay off during these checks.
 
 When changing action dependencies, pin their full SHAs in composite files and run `gh actions-lock --no-narrow` here to preserve those pins. Review the lockfile diff. Follow the [release guide](RELEASING.md) for each affected component. Roll back by restoring the previous references and lockfile together.

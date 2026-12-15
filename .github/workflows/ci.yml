@@ -28,25 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: $/checkout-uv
+      - uses: actions/checkout@v7.0.1
         with:
-          enable-cache: 'false'
-      - run: uv --version
-      - run: python3 -m unittest discover -s tests -v
-
-  python:
-    name: Python checkout with history
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: $/checkout-python
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
-          fetch-depth: '0'
-          filter: blob:none
-      - run: |
-          python -c 'import sys; assert sys.version_info[:2] == (3, 12)'
-          test "$(git rev-parse --is-shallow-repository)" = false
+      - run: python -m unittest discover -s tests -v
 
   notebooks:
     name: nbdev ${{ matrix.version }}
