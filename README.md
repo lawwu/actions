@@ -141,6 +141,8 @@ steps:
   - uses: lawwu/actions/test-nbdev@6e5cc62e5195a4ff32578df24a78597377dc14c7 # test-nbdev/v1.0.1
 ```
 
+For a flat site like the [notebook fixture](tests/notebooks), pass `render-docs: 'true'` and give the step an ID. The action runs `nbdev_filter` on temporary copies of the top-level notebooks before Quarto reads their output filenames. Keep `_quarto.yml` in the project root with `output-dir: _docs` and omit `ipynb-filters` to avoid filtering twice. The action also copies `sidebar.yml`, `custom.yml` and `styles.css` when present. Pass the `docs-directory` output to `actions/upload-pages-artifact` on the publishing branch, then use [deploy-pages](deploy-pages/action.yml) in a separate job. Rendering needs no write permissions.
+
 ### Install npm dependencies
 
 Run [npm-ci](npm-ci/action.yml) **after checkout**. It installs Node and runs `npm ci`. Supply exactly one of `node-version` and `node-version-file`. Set `working-directory` for a subdirectory. Caching is off by default. Enable it with `cache: 'true'` for a test job, or set `ignore-scripts: 'true'` for `npm ci --ignore-scripts --no-audit --no-fund`.

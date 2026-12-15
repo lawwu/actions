@@ -7,9 +7,16 @@ inputs:
   check-exports:
     description: Run nbdev_export and reject changes to tracked files
     default: 'true'
+  render-docs:
+    description: Render a flat Quarto notebook site after the tests
+    default: 'false'
   working-directory:
     description: Path to the project containing settings.ini
     default: '.'
+outputs:
+  docs-directory:
+    description: Absolute path to the rendered site when render-docs is true
+    value: ${{ steps.test.outputs.docs-directory }}
 runs:
   using: composite
   steps:
@@ -21,10 +28,16 @@ runs:
         version: '0.13.12'
         python-version: '3.12'
         enable-cache: 'false'
+    - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
+      if: inputs.render-docs == 'true'
+      with:
+        version: '1.10.19'
     - name: Check notebooks and run tests
+      id: test
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         NBDEV_VERSION: ${{ inputs.nbdev-version }}
         CHECK_EXPORTS: ${{ inputs.check-exports }}
+        RENDER_DOCS: ${{ inputs.render-docs }}
       run: bash "$GITHUB_ACTION_PATH/test.sh"

@@ -45,10 +45,19 @@ jobs:
         version: ['2.1.3', '2.0.3']
     steps:
       - uses: $/test-nbdev
+        id: notebooks
         with:
           nbdev-version: ${{ matrix.version }}
           check-exports: ${{ matrix.version == '2.1.3' }}
           working-directory: tests/notebooks
+          render-docs: 'true'
+      - name: Verify the homepage and nbdev module URL
+        env:
+          DOCS: ${{ steps.notebooks.outputs.docs-directory }}
+        run: |
+          test -s "$DOCS/index.html"
+          test -s "$DOCS/core.html"
+          grep -Fq 'href="./core.html"' "$DOCS/index.html"
 
   frontmatter:
     name: Frontmatter and publication guards

@@ -12,6 +12,11 @@ case "$CHECK_EXPORTS" in
   *) echo "check-exports must be true or false" >&2; exit 1 ;;
 esac
 
+case "${RENDER_DOCS:-false}" in
+  true|false) ;;
+  *) echo "render-docs must be true or false" >&2; exit 1 ;;
+esac
+
 environment=$(mktemp -d "$RUNNER_TEMP/nbdev.XXXXXXXX")
 uv venv --python 3.12 "$environment"
 # shellcheck disable=SC1091
@@ -36,3 +41,19 @@ if [[ "$CHECK_EXPORTS" == true ]]; then
   require_clean nbdev_export
 fi
 nbdev_test
+
+if [[ "${RENDER_DOCS:-false}" == true ]]; then
+  # Quarto reads output-file before running ipynb-filters. Preprocess copies so
+  # nbdev's module URLs (core.html, etc.) survive without rewriting notebooks.
+  site=$(mktemp -d "$RUNNER_TEMP/nbdev-site.XXXXXXXX")
+  cp _quarto.yml "$site/"
+  for asset in sidebar.yml custom.yml styles.css; do
+    if [[ -f "$asset" ]]; then cp "$asset" "$site/"; fi
+  done
+  for notebook in *.ipynb; do
+    nbdev_filter < "$notebook" > "$site/$notebook"
+  done
+  (cd "$site" && quarto render --no-execute)
+  test -s "$site/_docs/index.html"
+  echo "docs-directory=$site/_docs" >> "$GITHUB_OUTPUT"
+fi

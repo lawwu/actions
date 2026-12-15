@@ -3,5 +3,5 @@
 # %% auto 0
 __all__ = ['double']
 
-# %% ../00_core.ipynb 1
+# %% ../00_core.ipynb 2
 def double(value): return 2 * value
