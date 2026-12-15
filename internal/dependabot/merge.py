@@ -115,7 +115,7 @@ def verify(repo, number, branch, expected_head):
 
 def patches_only(message):
     """Require exactly one patch marker per entry in Dependabot's metadata."""
-    blocks = re.findall(r"^updated-dependencies:\n(.*?)^\.\.\.$", message, re.M | re.S)
+    blocks = re.findall(r"^updated-dependencies:\n(.*?)^\.\.\.$", message, re.MULTILINE | re.DOTALL)
     if len(blocks) != 1:
         return False
     entries = []

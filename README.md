@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/lawwu/actions/actions/workflows/ci.yml/badge.svg)](https://github.com/lawwu/actions/actions/workflows/ci.yml)
 
-Seven composite actions and five reusable workflows for CI, dependency updates, releases and publishing. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
+Nine composite actions and five reusable workflows for CI, dependency updates, releases and publishing. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
 
 ## Catalog
 
 | Use case | Composite actions | Reusable workflows |
 | --- | --- | --- |
-| CI checks | [Verify actions.lock](verify-actions-lock/action.yml), [zizmor](zizmor/action.yml), [plugin frontmatter](validate-frontmatter/action.yml) | |
-| Project setup | [Check out and install uv](checkout-uv/action.yml), [npm ci](npm-ci/action.yml) | |
+| CI checks | [Verify actions.lock](verify-actions-lock/action.yml), [zizmor](zizmor/action.yml), [plugin frontmatter](validate-frontmatter/action.yml), [nbdev notebooks](test-nbdev/action.yml) | |
+| Project setup | [Python](checkout-python/action.yml), [uv](checkout-uv/action.yml), [npm ci](npm-ci/action.yml) | |
 | Dependency updates | | [Patch and security](.github/workflows/dependabot-merge.yml) or [security only](.github/workflows/dependabot-security-merge.yml) |
 | Releases | [Publish to PyPI](publish-pypi/action.yml) | [Docker](.github/workflows/docker-publish.yml), [latest Git tag](.github/workflows/latest-tag.yml) |
 | Sites and screenshots | [Deploy to Pages](deploy-pages/action.yml) | [Capture shot.png](.github/workflows/screenshots.yml) |
@@ -102,6 +102,16 @@ The [examples](examples) pin the full v1.1.0 release commit. Keep triggers, job 
 [Example caller](examples/dependabot-security-merge.yml) · [Reusable workflow](.github/workflows/dependabot-security-merge.yml)
 
 Choose this **instead of** the standard merge workflow when ordinary patch updates require review. Only an open Dependabot alert linked to a verified update can qualify. This variant requires repository auto-merge and will stop if it is disabled. It recognizes its own GitHub Actions check by app identity and run URL, so the caller can omit `actions: read`.
+
+### Prepare a Python project
+
+The [checkout-python action](checkout-python/action.yml) checks out the caller without persisting credentials and puts Python on `PATH`. Use it before running pip or standard library commands. Set `python-version` to the interpreter the project needs. The optional `fetch-depth` and `filter` inputs support jobs that compare commits. The default checkout fetches one commit.
+
+### Test early nbdev 2 notebooks
+
+The [test-nbdev action](test-nbdev/action.yml) handles checkout, an isolated Python 3.12 environment, an editable install with dev extras, `nbdev_clean`, `nbdev_export` and `nbdev_test`. It stops if installation, cleanup or export changes tracked files. Use a fresh Ubuntu runner with `contents: read`. No secrets are needed. The optional `working-directory` selects a subproject.
+
+The default `nbdev-version` is `2.1.3`. Set it to `2.0.3` for notebooks that use the older output format. Each version selects compatible fastcore and execnb releases. For projects that do not maintain generated library files, set `check-exports: 'false'` to skip just the export check. Both configurations run the [same test notebook](tests/notebooks/00_core.ipynb) in CI.
 
 ### Prepare a uv project
 
@@ -205,6 +215,6 @@ gh actions-lock --verify
 uvx zizmor .
 ```
 
-Tests use Python 3.11+, Node.js 22+ and Git. The merge policy tests simulate GitHub calls and the clock. The tag tests push to a disposable local Git repository. Pull request CI builds a minimal image on both architectures and captures a local sample page. Publication steps stay off during these checks.
+Tests use Python 3.11+, Node.js 22+ and Git. The merge policy tests simulate GitHub calls and the clock. The tag tests push to a disposable local Git repository. CI also verifies Python selection, full checkout history and notebook compatibility. Pull request CI builds a minimal image on both architectures and captures a local sample page. Publication steps stay off during these checks.
 
 When changing action dependencies, pin their full SHAs in composite files and run `gh actions-lock --no-narrow` here to preserve those pins. Review the lockfile diff. Publish a new semantic version from a green commit, then review the caller updates. Roll back by restoring the previous references and lockfile together.

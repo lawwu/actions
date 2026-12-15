@@ -1,0 +1,27 @@
+name: Test nbdev 2 notebooks
+description: Install an early nbdev 2 project, check for unclean notebooks and stale exports, and run its tests.
+inputs:
+  nbdev-version:
+    description: Compatible nbdev release, 2.1.3 or 2.0.3
+    default: '2.1.3'
+  check-exports:
+    description: Run nbdev_export and reject changes to tracked files
+    default: 'true'
+  working-directory:
+    description: Path to the project containing settings.ini
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - uses: $/checkout-uv
+      with:
+        version: '0.13.12'
+        python-version: '3.12'
+        enable-cache: 'false'
+    - name: Check notebooks and run tests
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        NBDEV_VERSION: ${{ inputs.nbdev-version }}
+        CHECK_EXPORTS: ${{ inputs.check-exports }}
+      run: bash "$GITHUB_ACTION_PATH/test.sh"
