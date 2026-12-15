@@ -33,6 +33,7 @@ jobs:
       # Resolve the helper from this workflow's commit. Never check out PR code.
       - uses: $/internal/dependabot
         env:
+          MERGE_POLICY: patch-or-security
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
           EVENT_HEAD: ${{ github.event.pull_request.head.sha }}

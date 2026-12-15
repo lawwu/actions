@@ -98,6 +98,7 @@ class Policy(unittest.TestCase):
         self.auto = True
         self.env = {
             "GITHUB_REPOSITORY": REPO,
+            "MERGE_POLICY": "patch-or-security",
             "DEFAULT_BRANCH": "develop",
             "GITHUB_RUN_ID": "42",
             "PR_NUMBER": "17",
@@ -126,6 +127,8 @@ class Policy(unittest.TestCase):
             return json.dumps(self.alerts.pop(0))
         self.assertIn(f"query={merge.CHECKS}", args)
         self.assertIn("pr=17", args)
+        security_only = os.environ["MERGE_POLICY"] == "security-only"
+        self.assertIn("securityOnly=" + str(security_only).lower(), args)
         return json.dumps(self.reports.pop(0))
 
     def assert_merged(self):
@@ -148,6 +151,47 @@ class Policy(unittest.TestCase):
         with self.assertRaises(SystemExit):
             merge.main()
         self.write.assert_not_called()
+
+    def test_security_caller_never_merges_an_unlinked_patch(self):
+        os.environ["MERGE_POLICY"] = "security-only"
+        merge.main()
+        self.write.assert_not_called()
+        self.assertFalse(self.alerts)
+
+    def test_security_caller_can_merge_a_linked_fix_and_ignores_only_itself(self):
+        os.environ["MERGE_POLICY"] = "security-only"
+        self.alerts = [[alerts(17)]]
+        self.commit["commit"]["message"] = MIXED
+        own = check("IN_PROGRESS", None)
+        own["checkSuite"] = {"app": {"slug": "github-actions"}}
+        own["detailsUrl"] = "https://github.com/lawwu/example/actions/runs/42/job/10"
+        other = copy.deepcopy(own)
+        other["detailsUrl"] = own["detailsUrl"].replace("/42/", "/420/")
+        imposter = copy.deepcopy(own)
+        imposter["checkSuite"]["app"]["slug"] = "another-app"
+        self.reports = [
+            [report(own, other)],
+            [report(own, imposter)],
+            [report(own, status("SUCCESS"))],
+        ]
+        merge.main()
+        self.assertFalse(self.reports)
+        self.assert_merged()
+
+    def test_security_caller_requires_auto_merge(self):
+        os.environ["MERGE_POLICY"] = "security-only"
+        self.alerts = [[alerts(17)]]
+        self.auto = False
+        self.assert_stopped()
+
+    def test_unrecognized_policy_stops_before_querying_github(self):
+        with patch.object(merge, "api") as read:
+            for mode in ("", "anything", "security"):
+                os.environ["MERGE_POLICY"] = mode
+                self.assert_stopped()
+            del os.environ["MERGE_POLICY"]
+            self.assert_stopped()
+            read.assert_not_called()
 
     def test_all_patches_wait_for_every_other_check(self):
         own = check("IN_PROGRESS", None, run=42)

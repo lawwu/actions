@@ -24,11 +24,47 @@ jobs:
       - uses: $/zizmor
 
   test:
-    name: Merge policy
+    name: Policy and release tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: $/checkout-uv
         with:
-          persist-credentials: false
+          enable-cache: 'false'
+      - run: uv --version
       - run: python3 -m unittest discover -s tests -v
+
+  frontmatter:
+    name: Frontmatter and publication guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: $/validate-frontmatter
+      - uses: $/npm-ci
+        with:
+          node-version: '24'
+          working-directory: validate-frontmatter
+          ignore-scripts: 'true'
+      - run: node --test tests/*.test.mjs
+
+  image:
+    name: Docker smoke test
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      packages: write
+    uses: $/.github/workflows/docker-publish.yml
+    with:
+      context: tests/image
+      manifest: package.json
+      title: CI fixture
+      description: Local build only
+
+  screenshot:
+    name: Screenshot smoke test
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: write
+    uses: $/.github/workflows/screenshots.yml
+    with:
+      directory: tests/screenshots

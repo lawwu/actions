@@ -1,0 +1,26 @@
+name: Merge Dependabot security fixes
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Pull request number to recheck
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: dependabot-security-merge-${{ github.event.pull_request.number || inputs.pull_request }}
+  cancel-in-progress: true
+jobs:
+  merge:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      checks: read
+      contents: write
+      pull-requests: write
+      statuses: read
+      vulnerability-alerts: read
+    uses: lawwu/actions/.github/workflows/dependabot-security-merge.yml@REVIEWED_SHA
+    with:
+      pull_request: ${{ inputs.pull_request || '' }}

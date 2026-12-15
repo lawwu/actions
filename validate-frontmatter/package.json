@@ -1,0 +1,8 @@
+{
+  "name": "lawwu-validate-frontmatter",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "yaml": "2.9.1"
+  }
+}

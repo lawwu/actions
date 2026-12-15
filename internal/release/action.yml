@@ -1,0 +1,39 @@
+name: Resolve a release
+description: Internal tag selection for the latest tag and Docker workflows.
+inputs:
+  operation:
+    description: latest or docker
+    required: true
+  tag:
+    description: Tag for a manual Docker build
+    default: ''
+  manifest:
+    description: package.json or pyproject.toml
+    default: ''
+outputs:
+  revision:
+    description: Git commit for the build
+    value: ${{ steps.release.outputs.revision }}
+  ref:
+    description: Release tag
+    value: ${{ steps.release.outputs.ref }}
+  version:
+    description: Release version
+    value: ${{ steps.release.outputs.version }}
+  latest:
+    description: Whether this is the highest stable version
+    value: ${{ steps.release.outputs.latest }}
+  publish:
+    description: Whether the Docker build may publish
+    value: ${{ steps.release.outputs.publish }}
+runs:
+  using: composite
+  steps:
+    - id: release
+      shell: bash
+      env:
+        OPERATION: ${{ inputs.operation }}
+        MANIFEST: ${{ inputs.manifest }}
+        INPUT_TAG: ${{ inputs.tag }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: python3 -I -B "$GITHUB_ACTION_PATH/release.py"
