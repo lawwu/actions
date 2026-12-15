@@ -1,0 +1,10 @@
+project:
+  type: website
+  output-dir: _docs
+
+website:
+  title: Sample
+  sidebar:
+    contents:
+      - index.ipynb
+      - 00_core.ipynb
