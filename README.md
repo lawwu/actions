@@ -41,7 +41,7 @@ Run [`gh actions-lock`](https://github.com/github/gh-actions-lock) in the caller
 
 The [reusable workflow](.github/workflows/dependabot-merge.yml) runs only for repositories owned by `lawwu`. It accepts a verified same-repository Dependabot PR to the default branch when every update is a patch, or an open Dependabot alert links to the PR. Other version updates wait for a person.
 
-Put this caller in `.github/workflows/dependabot-merge.yml`. Replace `FULL_COMMIT_SHA` with the reviewed, full commit SHA from a [release](https://github.com/lawwu/actions/releases). A caller's [lockfile does not pin reusable workflows](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles). Pass no extra secrets.
+Put this caller in `.github/workflows/dependabot-merge.yml`. The example pins the [v1.0.0 release](https://github.com/lawwu/actions/releases/tag/v1.0.0) to its full commit SHA. A caller's [lockfile does not pin reusable workflows](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles). Pass no extra secrets.
 
 ```yaml
 name: Dependabot merge
@@ -70,7 +70,7 @@ jobs:
       pull-requests: write
       statuses: read
       vulnerability-alerts: read
-    uses: lawwu/actions/.github/workflows/dependabot-merge.yml@FULL_COMMIT_SHA
+    uses: lawwu/actions/.github/workflows/dependabot-merge.yml@85d94b04e8ab4ebeb4810c19467bf94cbfccfbdc
     with:
       pull_request: ${{ inputs.pull_request || '' }}
 ```
