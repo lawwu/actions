@@ -4,7 +4,7 @@ Each top-level action and each reusable workflow has a separate release history.
 
 ## Pick the components
 
-Review the diff since the last release of each affected component. Include internal helpers, transitive dependencies and the lockfile. For example, a change to `internal/dependabot` can affect both merge workflows. A change to `checkout-uv` can affect `test-nbdev` through its `$/checkout-uv` step. The [self-repository syntax](https://github.blog/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/) resolves at the calling component's commit.
+Review the diff since the last release of each affected component. Include internal helpers, transitive dependencies and the lockfile. For example, a change to `internal/dependabot` can affect both merge workflows. Check changes to `test-nbdev` against both supported notebook versions. The [self-repository syntax](https://github.blog/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/) resolves at the calling component's commit.
 
 Use a patch for a compatible fix, a minor version for a compatible feature and a new major version for breaking changes. Review the [existing tags](https://github.com/lawwu/actions/tags). Only release components whose behavior or dependencies changed.
 
