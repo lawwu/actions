@@ -138,7 +138,7 @@ The default `nbdev-version` is `2.1.3`. Set it to `2.0.3` for notebooks that use
 
 ```yaml
 steps:
-  - uses: lawwu/actions/test-nbdev@2748aac4a1a06b5aea10eb123267e0427be8c247 # test-nbdev/v1.0.0
+  - uses: lawwu/actions/test-nbdev@6e5cc62e5195a4ff32578df24a78597377dc14c7 # test-nbdev/v1.0.1
 ```
 
 ### Install npm dependencies
