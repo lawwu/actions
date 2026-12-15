@@ -1,0 +1,25 @@
+name: Verify Actions lock
+description: Check out the caller without saving credentials and verify its workflow dependencies against GitHub.
+inputs:
+  version:
+    description: Exact gh-actions-lock release tag
+    default: v0.4.1
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Verify the caller's actions.lock
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LOCK_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [[ ! "$LOCK_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Expected an exact gh-actions-lock tag such as v0.5.1"
+          exit 1
+        fi
+        gh extension install github/gh-actions-lock --pin "$LOCK_VERSION"
+        gh actions-lock --verify

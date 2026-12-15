@@ -1,0 +1,8 @@
+name: Dependabot merge policy
+description: Internal helper for the reusable workflow. Runs only this release's code and reads PR metadata through gh.
+runs:
+  using: composite
+  steps:
+    - name: Verify the update and wait for checks before merging
+      shell: bash
+      run: python3 -I -B "$GITHUB_ACTION_PATH/merge.py"
