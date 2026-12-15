@@ -34,6 +34,34 @@ jobs:
       - run: uv --version
       - run: python3 -m unittest discover -s tests -v
 
+  python:
+    name: Python checkout with history
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: $/checkout-python
+        with:
+          python-version: '3.12'
+          fetch-depth: '0'
+          filter: blob:none
+      - run: |
+          python -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+          test "$(git rev-parse --is-shallow-repository)" = false
+
+  notebooks:
+    name: nbdev ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        version: ['2.1.3', '2.0.3']
+    steps:
+      - uses: $/test-nbdev
+        with:
+          nbdev-version: ${{ matrix.version }}
+          check-exports: ${{ matrix.version == '2.1.3' }}
+          working-directory: tests/notebooks
+
   frontmatter:
     name: Frontmatter and publication guards
     runs-on: ubuntu-latest

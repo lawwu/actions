@@ -1,0 +1,2 @@
+# Early nbdev projects import pkg_resources in setup.py.
+setuptools==80.9.0
