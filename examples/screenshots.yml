@@ -7,6 +7,6 @@ jobs:
   shot-scraper:
     permissions:
       contents: write
-    uses: lawwu/actions/.github/workflows/screenshots.yml@REVIEWED_SHA
+    uses: lawwu/actions/.github/workflows/screenshots.yml@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
     with:
       write-back: true

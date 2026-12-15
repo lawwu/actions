@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: lawwu/actions/.github/workflows/docker-publish.yml@REVIEWED_SHA
+    uses: lawwu/actions/.github/workflows/docker-publish.yml@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
     with:
       tag: ${{ inputs.tag || '' }}
       manifest: package.json

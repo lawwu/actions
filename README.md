@@ -4,6 +4,18 @@
 
 Seven composite actions and five reusable workflows for CI, dependency updates, releases and publishing. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
 
+## Catalog
+
+| Use case | Composite actions | Reusable workflows |
+| --- | --- | --- |
+| CI checks | [Verify actions.lock](verify-actions-lock/action.yml), [zizmor](zizmor/action.yml), [plugin frontmatter](validate-frontmatter/action.yml) | |
+| Project setup | [Check out and install uv](checkout-uv/action.yml), [npm ci](npm-ci/action.yml) | |
+| Dependency updates | | [Patch and security](.github/workflows/dependabot-merge.yml) or [security only](.github/workflows/dependabot-security-merge.yml) |
+| Releases | [Publish to PyPI](publish-pypi/action.yml) | [Docker](.github/workflows/docker-publish.yml), [latest Git tag](.github/workflows/latest-tag.yml) |
+| Sites and screenshots | [Deploy to Pages](deploy-pages/action.yml) | [Capture shot.png](.github/workflows/screenshots.yml) |
+
+Use a composite in a job's `steps`. Call a reusable workflow at the job's `uses` key. The [copyable callers](examples) pin [v1.1.0](https://github.com/lawwu/actions/releases/tag/v1.1.0). Select a single Dependabot policy per repo.
+
 ## Check workflows
 
 Both composite actions check out the calling repository with credentials disabled. Run each in its own job on a fresh GitHub-hosted Ubuntu runner. Existing branch rules can keep the check names below.
@@ -21,13 +33,13 @@ jobs:
     name: Actions lock
     runs-on: ubuntu-latest
     steps:
-      - uses: lawwu/actions/verify-actions-lock@v1.0.0
+      - uses: lawwu/actions/verify-actions-lock@v1.1.0
 
   zizmor:
     name: zizmor
     runs-on: ubuntu-latest
     steps:
-      - uses: lawwu/actions/zizmor@v1.0.0
+      - uses: lawwu/actions/zizmor@v1.1.0
 ```
 
 Run [`gh actions-lock`](https://github.com/github/gh-actions-lock) in the caller and commit `.github/workflows/actions.lock` with the workflow. Without a lockfile, use full commit SHAs for both steps.
@@ -41,7 +53,7 @@ Run [`gh actions-lock`](https://github.com/github/gh-actions-lock) in the caller
 
 The [reusable workflow](.github/workflows/dependabot-merge.yml) runs only for repositories owned by `lawwu`. It accepts a verified same-repository Dependabot PR to the default branch when every update is a patch, or an open Dependabot alert links to the PR. Other version updates wait for a person.
 
-Put this caller in `.github/workflows/dependabot-merge.yml`. The example pins the [v1.0.0 release](https://github.com/lawwu/actions/releases/tag/v1.0.0) to its full commit SHA. A caller's [lockfile does not pin reusable workflows](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles). Pass no extra secrets.
+Put this caller in `.github/workflows/dependabot-merge.yml`. The example pins the [v1.1.0 release](https://github.com/lawwu/actions/releases/tag/v1.1.0) to its full commit SHA. A caller's [lockfile does not pin reusable workflows](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles). Pass no extra secrets.
 
 ```yaml
 name: Dependabot merge
@@ -70,7 +82,7 @@ jobs:
       pull-requests: write
       statuses: read
       vulnerability-alerts: read
-    uses: lawwu/actions/.github/workflows/dependabot-merge.yml@85d94b04e8ab4ebeb4810c19467bf94cbfccfbdc
+    uses: lawwu/actions/.github/workflows/dependabot-merge.yml@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
     with:
       pull_request: ${{ inputs.pull_request || '' }}
 ```
@@ -83,7 +95,7 @@ The squash merge is tied to the verified head commit. Where auto-merge is enable
 
 ## More shared components
 
-Use the full release commit in place of `REVIEWED_SHA` in the [examples](examples). Keep triggers, job permissions, paths, environments and concurrency in the caller. Refresh the caller's lockfile after changing steps.
+The [examples](examples) pin the full v1.1.0 release commit. Keep triggers, job permissions, paths, environments and concurrency in the caller. Refresh the caller's lockfile after changing steps.
 
 ### Security fixes only
 
@@ -97,7 +109,7 @@ The [checkout-uv action](checkout-uv/action.yml) checks out the caller without p
 
 ```yaml
 steps:
-  - uses: lawwu/actions/checkout-uv@REVIEWED_SHA
+  - uses: lawwu/actions/checkout-uv@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
     with:
       enable-cache: 'false'
   - run: uv sync --locked
@@ -109,7 +121,7 @@ steps:
 Run [npm-ci](npm-ci/action.yml) **after checkout**. It installs Node and runs `npm ci`. Supply exactly one of `node-version` and `node-version-file`. Set `working-directory` for a subdirectory. Caching is off by default. Enable it with `cache: 'true'` for a test job, or set `ignore-scripts: 'true'` for `npm ci --ignore-scripts --no-audit --no-fund`.
 
 ```yaml
-- uses: lawwu/actions/npm-ci@REVIEWED_SHA
+- uses: lawwu/actions/npm-ci@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
   with:
     node-version: '24'
     working-directory: web
@@ -133,7 +145,7 @@ deploy:
     url: ${{ steps.deployment.outputs.page_url }}
   steps:
     - id: deployment
-      uses: lawwu/actions/deploy-pages@REVIEWED_SHA
+      uses: lawwu/actions/deploy-pages@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
 ```
 
 ### Publish an existing Python distribution
@@ -141,7 +153,7 @@ deploy:
 The [publish-pypi action](publish-pypi/action.yml) runs inside a caller's dedicated publishing job, preserving the [trusted publisher](https://github.com/pypa/gh-action-pypi-publish) workflow identity. Give that job `id-token: write`, keep its environment protection and use no checkout. Build and test in a separate job that uploads the named artifact. Use `index: pypi` for tag pushes and tagged releases. Use `index: testpypi` for a manual dispatch. No API token is needed.
 
 ```yaml
-- uses: lawwu/actions/publish-pypi@REVIEWED_SHA
+- uses: lawwu/actions/publish-pypi@cb8f5ac82485c710a5a5efad0c0f09a7964a712e
   with:
     artifact: dist
     index: pypi
