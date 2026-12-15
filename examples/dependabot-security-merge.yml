@@ -21,6 +21,6 @@ jobs:
       pull-requests: write
       statuses: read
       vulnerability-alerts: read
-    uses: lawwu/actions/.github/workflows/dependabot-security-merge.yml@37e6eaafe1a88357cd265391d866fcae72131348
+    uses: lawwu/actions/.github/workflows/dependabot-security-merge.yml@a7cb1c5c20d46908ff66ad2e08341040cae074d4 # dependabot-security-merge/v1.0.0
     with:
       pull_request: ${{ inputs.pull_request || '' }}
