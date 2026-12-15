@@ -130,7 +130,7 @@ steps:
   - run: uv run --locked pytest
 ```
 
-### Test early nbdev 2 notebooks
+### Test early nbdev 2 notebooks and build a Pages site
 
 The [test-nbdev action](test-nbdev/action.yml) handles checkout, an isolated Python 3.12 environment, an editable install with dev extras, `nbdev_clean`, `nbdev_export` and `nbdev_test`. It stops if installation, cleanup or export changes tracked files. Use a fresh Ubuntu runner with `contents: read`. No secrets are needed. The optional `working-directory` selects a subproject.
 
@@ -138,10 +138,14 @@ The default `nbdev-version` is `2.1.3`. Set it to `2.0.3` for notebooks that use
 
 ```yaml
 steps:
-  - uses: lawwu/actions/test-nbdev@6e5cc62e5195a4ff32578df24a78597377dc14c7 # test-nbdev/v1.0.1
+  - uses: lawwu/actions/test-nbdev@c63cf0c9d03add941028dba88a1094b834cffee7 # test-nbdev/v1.1.0
 ```
 
-For a flat site like the [notebook fixture](tests/notebooks), pass `render-docs: 'true'` and give the step an ID. The action runs `nbdev_filter` on temporary copies of the top-level notebooks before Quarto reads their output filenames. Keep `_quarto.yml` in the project root with `output-dir: _docs` and omit `ipynb-filters` to avoid filtering twice. The action also copies `sidebar.yml`, `custom.yml` and `styles.css` when present. Pass the `docs-directory` output to `actions/upload-pages-artifact` on the publishing branch, then use [deploy-pages](deploy-pages/action.yml) in a separate job. Rendering needs no write permissions.
+For a flat site like the [notebook fixture](tests/notebooks), add `id: notebooks` and `with: { render-docs: 'true' }` to that step. The action filters temporary copies of the top-level notebooks before Quarto reads their output filenames. This keeps links like `core.html` working.
+
+Keep `_quarto.yml` in the project root with `output-dir: _docs` and omit `ipynb-filters` to avoid filtering twice. The action copies `sidebar.yml`, `custom.yml` and `styles.css` when present.
+
+The [cards_deck workflow](https://github.com/lawwu/cards_deck/blob/main/.github/workflows/test.yaml) checks the generated links and passes `${{ steps.notebooks.outputs.docs-directory }}` to `actions/upload-pages-artifact` on the default branch. Only the separate [deploy-pages](deploy-pages/action.yml) job needs Pages and OIDC write permissions.
 
 ### Install npm dependencies
 
