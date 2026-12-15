@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/lawwu/actions/actions/workflows/ci.yml/badge.svg)](https://github.com/lawwu/actions/actions/workflows/ci.yml)
 
-Shared checks, a Dependabot merge policy and release workflows. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
+Seven composite actions and five reusable workflows for CI, dependency updates, releases and publishing. The caller owns its events, concurrency, job names and token permissions. This repository owns the steps and the tests.
 
 ## Check workflows
 
@@ -81,9 +81,79 @@ The job waits 30 seconds for checks to register and polls every 30 seconds, up t
 
 The squash merge is tied to the verified head commit. Where auto-merge is enabled the workflow requests it. Otherwise it asks GitHub to merge directly after checks pass. A merge by `GITHUB_TOKEN` normally does not start downstream push workflows. Consider this before using it in a repo that deploys on push.
 
-## Preview workflows and actions
+## More shared components
 
-The following examples require a revision after `v1.0.0`. Replace `REVIEWED_SHA` in each example with the full commit SHA you reviewed. Keep triggers, permissions, paths and concurrency in the calling repository. Refresh the caller's lockfile after changing steps.
+Use the full release commit in place of `REVIEWED_SHA` in the [examples](examples). Keep triggers, job permissions, paths, environments and concurrency in the caller. Refresh the caller's lockfile after changing steps.
+
+### Security fixes only
+
+[Example caller](examples/dependabot-security-merge.yml) · [Reusable workflow](.github/workflows/dependabot-security-merge.yml)
+
+Choose this **instead of** the standard merge workflow when ordinary patch updates require review. Only an open Dependabot alert linked to a verified update can qualify. This variant requires repository auto-merge and will stop if it is disabled. It recognizes its own GitHub Actions check by app identity and run URL, so the caller can omit `actions: read`.
+
+### Prepare a uv project
+
+The [checkout-uv action](checkout-uv/action.yml) checks out the caller without persisted credentials, then installs uv. Use it as the first step. The optional `version`, `python-version`, `working-directory` and `enable-cache` inputs follow setup-uv. The defaults use the project configuration and automatic caching. Disable caching for a publishing job. Keep the exact sync, lint and test commands in the caller.
+
+```yaml
+steps:
+  - uses: lawwu/actions/checkout-uv@REVIEWED_SHA
+    with:
+      enable-cache: 'false'
+  - run: uv sync --locked
+  - run: uv run --locked pytest
+```
+
+### Install npm dependencies
+
+Run [npm-ci](npm-ci/action.yml) **after checkout**. It installs Node and runs `npm ci`. Supply exactly one of `node-version` and `node-version-file`. Set `working-directory` for a subdirectory. Caching is off by default. Enable it with `cache: 'true'` for a test job, or set `ignore-scripts: 'true'` for `npm ci --ignore-scripts --no-audit --no-fund`.
+
+```yaml
+- uses: lawwu/actions/npm-ci@REVIEWED_SHA
+  with:
+    node-version: '24'
+    working-directory: web
+    cache: 'true'
+```
+
+### Deploy a Pages artifact
+
+Upload the `github-pages` artifact in the caller's build job. The [deploy-pages action](deploy-pages/action.yml) configures and deploys it. It rejects pull request events. Keep project-specific conditions in the deploy job, especially for repositories that require a published release.
+
+```yaml
+deploy:
+  needs: build
+  if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  runs-on: ubuntu-latest
+  permissions:
+    pages: write
+    id-token: write
+  environment:
+    name: github-pages
+    url: ${{ steps.deployment.outputs.page_url }}
+  steps:
+    - id: deployment
+      uses: lawwu/actions/deploy-pages@REVIEWED_SHA
+```
+
+### Publish an existing Python distribution
+
+The [publish-pypi action](publish-pypi/action.yml) runs inside a caller's dedicated publishing job, preserving the [trusted publisher](https://github.com/pypa/gh-action-pypi-publish) workflow identity. Give that job `id-token: write`, keep its environment protection and use no checkout. Build and test in a separate job that uploads the named artifact. Use `index: pypi` for tag pushes and tagged releases. Use `index: testpypi` for a manual dispatch. No API token is needed.
+
+```yaml
+- uses: lawwu/actions/publish-pypi@REVIEWED_SHA
+  with:
+    artifact: dist
+    index: pypi
+```
+
+### Capture a screenshot
+
+[Example caller](examples/screenshots.yml) · [Reusable workflow](.github/workflows/screenshots.yml)
+
+Check in `requirements.txt` with shot-scraper and a `shots.yml` capture plan that produces `shot.png`. The read-only job installs the project's requirements on Python 3.12, runs the capture and uploads a one-day artifact. The optional `directory` input supports fixture captures.
+
+Write-back is off by default. With `write-back: true` and a root-level plan, a separate job can commit a changed image on pushes or manual runs on the default branch. It checks the image type, stages only `shot.png` and uses a normal fast-forward push. Other branches only capture. The caller must allow the reusable workflow's `contents: write` job. Only enable write-back when a bot push to that branch is appropriate.
 
 ### Update the latest Git tag
 
@@ -118,11 +188,11 @@ By default, a skill needs a description of up to 1,024 characters and a name mat
 ```sh
 python3 -m unittest discover -s tests -v
 npm ci --ignore-scripts --no-audit --no-fund --prefix validate-frontmatter
-node --test tests/frontmatter.test.mjs
+node --test tests/*.test.mjs
 gh actions-lock --verify
 uvx zizmor .
 ```
 
-Tests use Python 3.11+, Node.js 22+ and Git. The merge policy tests simulate GitHub calls and the clock. The tag tests push to a disposable local Git repository. Pull request CI builds a minimal image on both architectures without publishing it.
+Tests use Python 3.11+, Node.js 22+ and Git. The merge policy tests simulate GitHub calls and the clock. The tag tests push to a disposable local Git repository. Pull request CI builds a minimal image on both architectures and captures a local sample page. Publication steps stay off during these checks.
 
 When changing action dependencies, pin their full SHAs in composite files and run `gh actions-lock --no-narrow` here to preserve those pins. Review the lockfile diff. Publish a new semantic version from a green commit, then review the caller updates. Roll back by restoring the previous references and lockfile together.

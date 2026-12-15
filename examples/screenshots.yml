@@ -1,0 +1,12 @@
+name: Take screenshots
+on:
+  push:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  shot-scraper:
+    permissions:
+      contents: write
+    uses: lawwu/actions/.github/workflows/screenshots.yml@REVIEWED_SHA
+    with:
+      write-back: true

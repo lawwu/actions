@@ -22,7 +22,7 @@ query($owner:String!, $name:String!, $endCursor:String) {
 # Check the whole rollup, including non-required checks and commit statuses.
 # Match this run by ID, since reusable workflow calls change check names.
 CHECKS = """
-query($owner:String!, $name:String!, $pr:Int!, $endCursor:String) {
+query($owner:String!, $name:String!, $pr:Int!, $endCursor:String, $securityOnly:Boolean!) {
   repository(owner:$owner, name:$name) {
     pullRequest(number:$pr) {
       state isDraft reviewDecision headRefOid baseRefName
@@ -34,7 +34,12 @@ query($owner:String!, $name:String!, $pr:Int!, $endCursor:String) {
               nodes {
                 __typename
                 ... on CheckRun {
-                  status conclusion checkSuite { workflowRun { databaseId } }
+                  status conclusion
+                  detailsUrl @include(if:$securityOnly)
+                  checkSuite {
+                    app @include(if:$securityOnly) { slug }
+                    workflowRun @skip(if:$securityOnly) { databaseId }
+                  }
                 }
                 ... on StatusContext { state }
               }
@@ -141,9 +146,29 @@ def security_fix(repo, number):
     return False
 
 
-def checks_ready(repo, number, branch, head, run_id):
+def own_check(check, repo, run_id, security_only):
+    suite = check["checkSuite"] or {}
+    if security_only:
+        # Preserve the smaller token scope of the original security-only job.
+        # Only an actual Actions check may identify itself by a GitHub run URL.
+        prefix = f"https://github.com/{repo}/actions/runs/{run_id}/"
+        return (suite.get("app") or {}).get("slug") == "github-actions" and (
+            check.get("detailsUrl") or ""
+        ).startswith(prefix)
+    run = suite.get("workflowRun")
+    return bool(run) and str(run["databaseId"]) == run_id
+
+
+def checks_ready(repo, number, branch, head, run_id, security_only=False):
     pending = False
-    for page, more in pages(repo, CHECKS, "-F", f"pr={number}"):
+    for page, more in pages(
+        repo,
+        CHECKS,
+        "-F",
+        f"pr={number}",
+        "-F",
+        f"securityOnly={str(security_only).lower()}",
+    ):
         pr = page["pullRequest"]
         commit = pr["commits"]["nodes"][0]["commit"]
         require(
@@ -162,8 +187,7 @@ def checks_ready(repo, number, branch, head, run_id):
         require(contexts["pageInfo"]["hasNextPage"] == more, "Incomplete check list.")
         for check in contexts["nodes"]:
             if check["__typename"] == "CheckRun":
-                run = (check["checkSuite"] or {}).get("workflowRun")
-                if run and str(run["databaseId"]) == run_id:
+                if own_check(check, repo, run_id, security_only):
                     continue
                 status = (
                     check["conclusion"] if check["status"] == "COMPLETED" else "PENDING"
@@ -188,9 +212,12 @@ def main():
     require(
         re.fullmatch(r"[1-9][0-9]*", raw), "Expected a positive pull request number."
     )
+    policy = os.environ.get("MERGE_POLICY")
+    require(policy in ("patch-or-security", "security-only"), "Unknown merge policy.")
+    security_only = policy == "security-only"
     number = int(raw)
     head, messages = verify(repo, number, branch, os.environ["EVENT_HEAD"])
-    if all(patches_only(message) for message in messages):
+    if not security_only and all(patches_only(message) for message in messages):
         print(f"PR #{number} contains only patch updates.", flush=True)
     elif security_fix(repo, number):
         print(f"PR #{number} fixes an open security alert.", flush=True)
@@ -200,11 +227,15 @@ def main():
 
     # Let other CI jobs register. The workflow timeout bounds the entire wait.
     time.sleep(30)
-    while not checks_ready(repo, number, branch, head, run_id):
+    while not checks_ready(repo, number, branch, head, run_id, security_only):
         time.sleep(30)
 
     auto = api(f"repos/{repo}")["allow_auto_merge"]
     require(isinstance(auto, bool), "Could not determine the repository merge policy.")
+    require(
+        not security_only or auto,
+        "Security-only updates require repository auto-merge.",
+    )
     command = [
         "gh",
         "pr",

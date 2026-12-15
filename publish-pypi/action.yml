@@ -1,0 +1,31 @@
+name: Publish a Python distribution
+description: Download a distribution from this run and publish it with the caller's trusted publisher identity.
+inputs:
+  artifact:
+    description: Artifact containing the wheel and any source distributions
+    required: true
+  index:
+    description: pypi for release tags or testpypi for manual dispatch
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify the publication event and index
+      shell: bash
+      env:
+        INDEX: ${{ inputs.index }}
+        ARTIFACT: ${{ inputs.artifact }}
+      run: |
+        [[ -n "$ARTIFACT" ]] || { echo 'Expected a named artifact.' >&2; exit 1; }
+        case "$INDEX:$GITHUB_EVENT_NAME:$GITHUB_REF" in
+          pypi:push:refs/tags/*|pypi:release:refs/tags/*|testpypi:workflow_dispatch:*) ;;
+          *) echo 'Publish a tag to PyPI or use manual dispatch for TestPyPI.' >&2; exit 1 ;;
+        esac
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.artifact }}
+        path: dist/
+    - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+      with:
+        attestations: true
+        repository-url: ${{ inputs.index == 'testpypi' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}

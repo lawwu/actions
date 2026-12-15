@@ -1,0 +1,54 @@
+name: Install locked npm dependencies
+description: Set up Node and run npm ci in an existing checkout. Caching is opt-in.
+inputs:
+  node-version:
+    description: Node version or range, unless using node-version-file
+    default: ''
+  node-version-file:
+    description: Version file relative to the workspace root, unless using node-version
+    default: ''
+  working-directory:
+    description: Directory with package-lock.json
+    default: '.'
+  cache:
+    description: Set to true to cache npm downloads against this project's lockfile
+    default: 'false'
+  ignore-scripts:
+    description: Set to true for npm ci --ignore-scripts --no-audit --no-fund
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Check Node and install options
+      shell: bash
+      env:
+        VERSION: ${{ inputs.node-version }}
+        VERSION_FILE: ${{ inputs.node-version-file }}
+        CACHE: ${{ inputs.cache }}
+        IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+      run: |
+        if [[ -z "$VERSION$VERSION_FILE" || ( -n "$VERSION" && -n "$VERSION_FILE" ) ]]; then
+          echo 'Set exactly one of node-version and node-version-file.' >&2
+          exit 1
+        fi
+        for option in "$CACHE" "$IGNORE_SCRIPTS"; do
+          [[ "$option" == true || "$option" == false ]] || { echo 'Expected true or false.' >&2; exit 1; }
+        done
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        node-version-file: ${{ inputs.node-version-file }}
+        package-manager-cache: false
+        cache: ${{ inputs.cache == 'true' && 'npm' || '' }}
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+    - name: Install dependencies
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+      run: |
+        if [[ "$IGNORE_SCRIPTS" == true ]]; then
+          npm ci --ignore-scripts --no-audit --no-fund
+        else
+          npm ci
+        fi
