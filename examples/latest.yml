@@ -13,4 +13,4 @@ jobs:
   latest:
     permissions:
       contents: write
-    uses: lawwu/actions/.github/workflows/latest-tag.yml@37e6eaafe1a88357cd265391d866fcae72131348
+    uses: lawwu/actions/.github/workflows/latest-tag.yml@d017345209985784e6c64838ce996177c9c5a7ed # latest-tag/v1.0.0
