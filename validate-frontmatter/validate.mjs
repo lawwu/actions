@@ -36,9 +36,14 @@ export function problems(path, markdown, strict = true) {
 
   const issues = []
   const hasText = value => typeof value === 'string' && value.trim().length > 0
+  if (type === 'skill' && !strict) {
+    return hasText(data.description) || hasText(data.when_to_use)
+      ? []
+      : ['Missing description or when_to_use']
+  }
   if (!hasText(data.description)) issues.push('Missing description')
   if (type !== 'command' && !hasText(data.name)) issues.push('Missing name')
-  if (type === 'skill' && strict) {
+  if (type === 'skill') {
     if (hasText(data.name)) {
       if (data.name !== basename(dirname(path))) issues.push('Skill name must match its directory')
       if (data.name.length > 64 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(data.name)) {

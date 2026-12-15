@@ -2,7 +2,7 @@ name: Validate plugin frontmatter
 description: Check changed skill, agent and command Markdown files without executing code from the pull request.
 inputs:
   strict-skills:
-    description: Enforce skill name, directory and length constraints
+    description: Enforce skill names, descriptions, directory matching and length limits. False allows a legacy description or when_to_use.
     default: 'true'
 runs:
   using: composite

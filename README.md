@@ -109,7 +109,9 @@ This job needs `contents: write` and permission to update `refs/tags/latest`. It
 
 Run in a fresh Ubuntu job with `contents: read`. The action installs its locked YAML parser with npm lifecycle scripts disabled, then checks out the caller without persisted credentials. On `pull_request`, it compares the synthetic merge commit with the PR base, including rename destinations and skipping deletions. On a push or manual run it scans all tracked documents.
 
-Agents and skills require a name and description. Commands require a description. Skill names must match their directory, contain at most 64 lowercase ASCII letters, digits or single separating hyphens, and have a description of at most 1,024 characters. Set `strict-skills: 'false'` to keep only the required fields. Nested agent and command examples inside a skill are ignored.
+Agents require a name and description. Commands require a description. Nested agent and command examples inside a skill are ignored.
+
+By default, a skill needs a description of up to 1,024 characters and a name matching its directory. Use up to 64 lowercase ASCII letters, digits or single separating hyphens for the name. Set `strict-skills: 'false'` for legacy skills that require only a nonempty `description` or `when_to_use`. This setting leaves agent and command checks unchanged.
 
 ## Development
 

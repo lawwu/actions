@@ -34,6 +34,16 @@ test('strict skill policy checks names and lengths without changing the basic po
   assert.ok(problems(skill, doc('name: ' + 's'.repeat(65) + '\ndescription: Test')).length)
 })
 
+test('legacy skills may omit the name and use when_to_use without relaxing agent rules', () => {
+  const legacy = doc('when_to_use: Run this before a release')
+  assert.deepEqual(problems(skill, legacy, false), [])
+  assert.deepEqual(problems(skill, doc('description: Publish a package'), false), [])
+  assert.deepEqual(problems(skill, legacy), ['Missing description', 'Missing name'])
+  assert.ok(problems(skill, doc('name: build-preview'), false).length)
+  assert.ok(problems('agents/reviewer.md', legacy, false).length)
+  assert.ok(problems('commands/preview.md', legacy, false).length)
+})
+
 test('a PR checks only added and changed files, including renames and unusual names', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'frontmatter-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
