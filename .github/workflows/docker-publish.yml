@@ -111,6 +111,12 @@ jobs:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
       - *source
+      # A shallow SHA checkout has no named ref for docker/metadata-action.
+      # Restore the validated tag locally so a backfill also describes the tested commit.
+      - name: Name the checked-out release for Docker metadata
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.ref }}
+        run: git tag "$RELEASE_TAG" HEAD
       - *packaging
       - uses: docker/setup-qemu-action@v4.4.0
       - uses: docker/setup-buildx-action@v4.4.1

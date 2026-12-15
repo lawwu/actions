@@ -68,6 +68,46 @@ test('npm ci requires exactly one Node source and explicit boolean flags', () =>
   assert.equal(check({ IGNORE_SCRIPTS: 'oops' }), 1)
 })
 
+test('Docker metadata sees the release tag on a shallow SHA checkout, including manual backfills', t => {
+  const { check, publish } = workflow('docker-publish').jobs
+  for (const job of [check, publish]) {
+    assert.equal(job.steps[0].with.ref, '${{ needs.resolve.outputs.revision }}')
+  }
+  const meta = publish.steps.findIndex(step => step.uses?.startsWith('docker/metadata-action@'))
+  assert.ok(meta > 0)
+  assert.equal(publish.steps[meta].with.context, 'git')
+  const restore = publish.steps.slice(1, meta).find(step => step.env?.RELEASE_TAG)
+  assert.ok(restore, 'the publish job must supply a named ref before Docker reads its Git context')
+  assert.equal(restore.env.RELEASE_TAG, '${{ needs.resolve.outputs.ref }}')
+
+  const root = mkdtempSync(join(tmpdir(), 'docker-publish-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+  git('init', '-q', '-b', 'main')
+  git('config', 'user.name', 'Test')
+  git('config', 'user.email', 'test@example.invalid')
+  git('config', 'commit.gpgsign', 'false')
+  git('commit', '-qm', 'Release', '--allow-empty')
+  const revision = git('rev-parse', 'HEAD')
+  git('commit', '-qm', 'Newer work on main', '--allow-empty')
+
+  for (const event of ['push', 'workflow_dispatch']) {
+    const checkout = (...args) => git('-C', event, ...args)
+    git('init', '-q', event)
+    checkout('fetch', '-q', '--no-tags', '--depth=1', '..', revision)
+    checkout('checkout', '-q', '--detach', 'FETCH_HEAD')
+    assert.equal(checkout('tag', '--points-at', 'HEAD'), '')
+    const result = run(restore.run, {
+      HOME: root, RELEASE_TAG: 'v0.31.0', GITHUB_EVENT_NAME: event,
+      GITHUB_SHA: event === 'push' ? revision : git('rev-parse', 'main'),
+    }, join(root, event))
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(checkout('tag', '--points-at', 'HEAD'), 'v0.31.0')
+    assert.equal(checkout('rev-parse', 'HEAD'), revision)
+  }
+  assert.equal(git('tag'), '') // Only the publish checkout gets a tag.
+})
+
 test('only the opt-in write job can save screenshots and it pushes only a changed image', t => {
   const shots = workflow('screenshots')
   assert.equal(shots.on.workflow_call.inputs['write-back'].default, false)
