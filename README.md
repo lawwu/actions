@@ -183,6 +183,8 @@ deploy:
 
 The [publish-pypi action](publish-pypi/action.yml) runs inside a caller's dedicated publishing job, preserving the [trusted publisher](https://github.com/pypa/gh-action-pypi-publish) workflow identity. Give that job `id-token: write`, keep its environment protection and use no checkout. Build and test in a separate job that uploads the named artifact. Use `index: pypi` for tag pushes and tagged releases. Use `index: testpypi` for a manual dispatch. No API token is needed.
 
+The job must run on a Linux x64 runner, because PyPA publishes an amd64 image only. The action downloads the artifact to `dist/` and runs PyPA's [gh-action-pypi-publish](https://github.com/pypa/gh-action-pypi-publish) v1.14.3 container, pinned by digest, with attestations on. It doesn't call that action by name. Nested inside another action, the upstream action picks its image from `github.action_repository`, so it pulls a `ghcr.io/lawwu/actions` image that doesn't exist ([actions/runner#2473](https://github.com/actions/runner/issues/2473)). `publish-pypi/v1.0.0` has that bug and fails before uploading. Use a later release.
+
 ```yaml
 - uses: lawwu/actions/publish-pypi@17d44dd0fa4ce7c430d6a86671fe33a175cf203b # publish-pypi/v1.0.0
   with:

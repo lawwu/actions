@@ -59,6 +59,45 @@ jobs:
           test -s "$DOCS/core.html"
           grep -Fq 'href="./core.html"' "$DOCS/index.html"
 
+  pypi:
+    name: PyPI publishing smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build a throwaway wheel
+        run: python3 tests/pypi/make_wheel.py dist
+      - name: Start a local package index that accepts any upload
+        id: index
+        env:
+          IMAGE: docker.io/pypiserver/pypiserver@sha256:038126afe344248e83f938c1fd889a064c683322074373636821099a721f1fcf # v2.4.3
+        run: |
+          docker run -d --name pypiserver -p 8080:8080 "$IMAGE" run -p 8080 -a . -P . /data/packages
+          for _ in $(seq 30); do curl -fs http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          echo "url=http://$gateway:8080/" >> "$GITHUB_OUTPUT"
+      # Same image and inputs as publish-pypi/action.yml, except a dummy token
+      # replaces trusted publishing because the local index has no OIDC exchange.
+      - uses: docker://ghcr.io/pypa/gh-action-pypi-publish@sha256:a20ee5e9a490ada64fce0c9176418a4fd5afad3b80e70fb4745803c1309dcdfc # v1.14.3
+        with:
+          user: __token__
+          password: pypi-local-smoke-test
+          repository-url: ${{ steps.index.outputs.url }}
+          packages-dir: dist
+          verify-metadata: 'true'
+          skip-existing: 'false'
+          verbose: 'true'
+          print-hash: 'true'
+          attestations: 'false'
+      - name: Verify the upload reached the index
+        run: |
+          curl -fsS http://127.0.0.1:8080/simple/lawwu-actions-smoke/ | grep -F 'lawwu_actions_smoke-0.0.0-py3-none-any.whl'
+      - name: Show the index log
+        if: always()
+        run: docker logs pypiserver || true
+
   frontmatter:
     name: Frontmatter and publication guards
     runs-on: ubuntu-latest

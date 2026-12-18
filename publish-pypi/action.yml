@@ -17,6 +17,7 @@ runs:
         ARTIFACT: ${{ inputs.artifact }}
       run: |
         [[ -n "$ARTIFACT" ]] || { echo 'Expected a named artifact.' >&2; exit 1; }
+        [[ "$RUNNER_OS" == Linux ]] || { echo 'PyPI publishing runs a Linux container.' >&2; exit 1; }
         case "$INDEX:$GITHUB_EVENT_NAME:$GITHUB_REF" in
           pypi:push:refs/tags/*|pypi:release:refs/tags/*|testpypi:workflow_dispatch:*) ;;
           *) echo 'Publish a tag to PyPI or use manual dispatch for TestPyPI.' >&2; exit 1 ;;
@@ -25,7 +26,19 @@ runs:
       with:
         name: ${{ inputs.artifact }}
         path: dist/
-    - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+    # pypa/gh-action-pypi-publish names its container after github.action_repository
+    # and github.action_ref. Nested in this action, those name lawwu/actions, whose
+    # image does not exist (actions/runner#2473). Run PyPA's v1.14.3 image directly.
+    # A docker:// step gets no input defaults and twine-upload.sh uses `set -u`,
+    # so pass every input that upstream's generated action passes.
+    - uses: docker://ghcr.io/pypa/gh-action-pypi-publish@sha256:a20ee5e9a490ada64fce0c9176418a4fd5afad3b80e70fb4745803c1309dcdfc # v1.14.3
       with:
-        attestations: true
+        user: __token__
+        password: ''
         repository-url: ${{ inputs.index == 'testpypi' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
+        packages-dir: dist
+        verify-metadata: 'true'
+        skip-existing: 'false'
+        verbose: 'true'
+        print-hash: 'true'
+        attestations: 'true'

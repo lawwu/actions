@@ -33,7 +33,7 @@ test('Pages and PyPI cannot deploy from pull request events', () => {
     const env = { GITHUB_EVENT_NAME: event, GITHUB_REF: 'refs/tags/v1.0.0' }
     assert.equal(run(steps('deploy-pages')[0].run, env).status, 1)
     for (const index of ['pypi', 'testpypi']) {
-      assert.equal(run(steps('publish-pypi')[0].run, { ...env, INDEX: index, ARTIFACT: 'dist' }).status, 1)
+      assert.equal(run(steps('publish-pypi')[0].run, { ...env, RUNNER_OS: 'Linux', INDEX: index, ARTIFACT: 'dist' }).status, 1)
     }
   }
   const pages = yaml('deploy-pages/action.yml')
@@ -45,8 +45,8 @@ test('Pages and PyPI cannot deploy from pull request events', () => {
 
 test('PyPI accepts tagged push or release, TestPyPI only accepts manual builds', () => {
   const guard = steps('publish-pypi')[0].run
-  const check = (index, event, ref, artifact = 'dist') =>
-    run(guard, { INDEX: index, GITHUB_EVENT_NAME: event, GITHUB_REF: ref, ARTIFACT: artifact }).status
+  const check = (index, event, ref, artifact = 'dist', os = 'Linux') =>
+    run(guard, { INDEX: index, GITHUB_EVENT_NAME: event, GITHUB_REF: ref, ARTIFACT: artifact, RUNNER_OS: os }).status
   assert.equal(check('pypi', 'push', 'refs/tags/v1.0.0'), 0)
   assert.equal(check('pypi', 'release', 'refs/tags/v1.0.0'), 0)
   assert.equal(check('pypi', 'push', 'refs/heads/main'), 1)
@@ -55,6 +55,27 @@ test('PyPI accepts tagged push or release, TestPyPI only accepts manual builds',
   assert.equal(check('testpypi', 'push', 'refs/tags/v1.0.0'), 1)
   assert.equal(check('other', 'release', 'refs/tags/v1.0.0'), 1)
   assert.equal(check('pypi', 'release', 'refs/tags/v1.0.0', ''), 1)
+  assert.equal(check('pypi', 'release', 'refs/tags/v1.0.0', 'dist', 'macOS'), 1)
+})
+
+test('PyPI publishing runs the digest-pinned PyPA image with every upstream input', () => {
+  // Nested pypa/gh-action-pypi-publish derives its image from github.action_repository,
+  // which names this repository (actions/runner#2473). Run PyPA's image directly.
+  const publish = steps('publish-pypi').at(-1)
+  assert.match(publish.uses, /^docker:\/\/ghcr\.io\/pypa\/gh-action-pypi-publish@sha256:[0-9a-f]{64}$/)
+  // twine-upload.sh runs with `set -u` and a docker:// step gets no input defaults.
+  const inputs = ['user', 'password', 'repository-url', 'packages-dir', 'verify-metadata',
+    'skip-existing', 'verbose', 'print-hash', 'attestations']
+  assert.deepEqual(Object.keys(publish.with).sort(), [...inputs].sort())
+  assert.equal(publish.with.user, '__token__')
+  assert.equal(publish.with.password, '')
+  assert.equal(publish.with['packages-dir'], 'dist')
+  assert.equal(publish.with.attestations, 'true')
+  assert.equal(steps('publish-pypi')[1].with.path, 'dist/')
+
+  const smoke = workflow('ci').jobs.pypi.steps.find(step => step.uses?.startsWith('docker://'))
+  assert.equal(smoke.uses, publish.uses)
+  assert.deepEqual(Object.keys(smoke.with).sort(), [...inputs].sort())
 })
 
 test('npm ci requires exactly one Node source and explicit boolean flags', () => {
